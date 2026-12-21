@@ -47,6 +47,8 @@ Bu üç seçenek farklı veri setlerinde test edilmiş,
 Faz ve kutu indeksi hesaplama döngüsünün (330. satır) ve maksimum güç hesaplama döngüsünün (375 ve 377. satırlar) 16 baytlık vektörlerle çalıştığı görülmüştür.
 Derleyici çıktısı `sonuc/laptop_i1_vector_report.txt` dosyasına kaydedilmiştir.
 
+Nihai derlemeden -fno-trapping-math bayrağı kaldırılmıştır. GCC 11.5 ortamında maksimum güç reduction işleminin 16 baytlık vektörlerle vektörleştirilmeye devam ettiği, faz hesaplama döngüsünün ise yeni derleyici çıktısında yer almadığı görülmüştür. p=2 ile yapılan karşılaştırmada bayraksız sürümün çalışma süreleri G1, G2 ve G3 için sırasıyla yaklaşık %69,9, %26,0 ve %26,4 daha yüksek ölçülmüştür. Tüm G1/G2/G3 doğruluk testleri başarılıdır. Ölçümler sonuc/laptop_bayrak_karsilastirma.csv dosyasına kaydedilmiştir.
+
 ### İ3 – Ön kutulama
 
 Mevcut `--onbin` seçeneğiyle 0, 5, 10, 20 ve 30 dakikalık kutular denenmiştir. 10 dakika, yerel deneyde geri bulma ve yanlış alarm sayılarını değiştirmeden süreyi %57,25 azaltmıştır.
