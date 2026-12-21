@@ -46,6 +46,6 @@ temizle: clean
 
 # Nihai derleme: Z4=2 (task + taskloop), İ1 SIMD=2, İ4 kapalı.
 YONTEM  ?= z4_task
-SECENEK ?= -DZ4=2 -DZ4_BLOK=512 -DSIMD=2 -DI4=0 -fno-trapping-math
+SECENEK ?= -DZ4=2 -DZ4_BLOK=512 -DSIMD=2 -DI4=0
 bls_paralel: bls_paralel.c $(BENCH)/bench.h
 	$(CC) $(CFLAGS) $(SECENEK) -DYONTEM_ADI=\"$(YONTEM)\" -I$(BENCH) -o $@ $< -lm
