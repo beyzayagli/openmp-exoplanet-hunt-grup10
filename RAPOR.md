@@ -41,8 +41,11 @@ Yapılan değişikliklerin performansa etkisini görmek için üç farklı seçe
 - `SIMD=1`: Sadece faz ve kutu indeksi hesaplamaları vektörleştirilmiştir.
 - `SIMD=2`: Faz ve kutu indeksi hesaplamaları ile maksimum güç hesabı vektörleştirilmiştir.
 
-Bu üç seçenek farklı veri setlerinde test edilmiş, çalışma süreleri ve doğruluk sonuçları karşılaştırılmıştır.
-
+Bu üç seçenek farklı veri setlerinde test edilmiş,
+çalışma süreleri ve doğruluk sonuçları karşılaştırılmıştır.
+`-fopt-info-vec` seçeneği ile derleyici çıktısı incelenmiştir.
+Faz ve kutu indeksi hesaplama döngüsünün (330. satır) ve maksimum güç hesaplama döngüsünün (375 ve 377. satırlar) 16 baytlık vektörlerle çalıştığı görülmüştür.
+Derleyici çıktısı `sonuc/laptop_i1_vector_report.txt` dosyasına kaydedilmiştir.
 
 ### İ3 – Ön kutulama
 
@@ -145,16 +148,56 @@ Z4 ile belirgin İ4 kazancı gözlenmemiştir; küçük farklar ölçüm dalgala
 ![G3 Karp–Flatt](sekil/i4_karp_flatt.png)
 ![İ4 süre](sekil/i4_sure.png)
 ![İ4 hızlanma](sekil/i4_speedup.png)
+### Beyza'nın yerel deneyleri
 
+Deneyler Rocky Linux sanal makinesinde 2 vCPU ve GCC 11.5 kullanılarak yapılmıştır. İ5 dışındaki deneylerde `OMP_PLACES=cores` ve `OMP_PROC_BIND=close` kullanılmıştır.
+
+**Z2 – Chunk boyutu karşılaştırması (G3, p=2)**
+
+| Chunk | Süre (s) |
+|---|---:|
+| 1 | 2.671600 |
+| 8 | 2.667224 |
+| 16 | 2.718336 |
+| 32 | 2.659978 |
+| 64 | 2.792023 |
+
+En düşük süre chunk=32 ile elde edildiği için bu değer tercih edilmiştir. Seri sürüme göre yaklaşık 1,92 kat hızlanma sağlanmıştır. Chunk=1, 8 ve 32 arasındaki süre farkı düşüktür. Tüm ölçümlerde doğruluk korunmuştur.
+
+**İ1 – SIMD karşılaştırması**
+
+| Girdi | p | SIMD=0 (s) | SIMD=1 (s) | SIMD=2 (s) |
+|---|---:|---:|---:|---:|
+| G1 | 1 | 9.156198 | 7.866500 | 5.246722 |
+| G2 | 1 | 11.018138 | 9.257569 | 8.383992 |
+| G3 | 1 | 5.598327 | 4.615673 | 4.240545 |
+| G1 | 2 | 4.448049 | 4.160005 | 2.648903 |
+| G2 | 2 | 10.898736 | 8.846535 | 8.305831 |
+| G3 | 2 | 5.436869 | 4.296102 | 4.205962 |
+
+Tüm deneylerde en düşük süre SIMD=2 ile elde edilmiştir. İki thread ile SIMD=0 durumuna göre G1'de %40,4, G2'de %23,8 ve G3'te %22,6 süre azalması sağlanmıştır. Tüm ölçümlerde seri referansla uyum sağlanmıştır.
+
+**İ5 – Destekleyici bağlama deneyleri (G3, p=2)**
+
+| OMP_PLACES | OMP_PROC_BIND | Süre (s) |
+|---|---|---:|
+| cores | spread | 2.197639 |
+| threads | close | 2.136014 |
+| threads | spread | 2.143664 |
+| cores | close | 2.168121 |
+
+Bağlama ayarları arasında belirgin bir süre farkı gözlemlenmemiştir. Sanal makine kullanıldığı için fiziksel çekirdek yerleşiminin etkisi tam olarak incelenememiştir.
+
+Ölçüm sonuçları `sonuc/laptop_z2.csv`, `sonuc/laptop_i1.csv` ve `sonuc/laptop_i5.csv` dosyalarında bulunmaktadır.
 ## 5. Doğruluk ve geri bulma
 
 **Tablo 7. Geri bulma (D-dogrulama, SDE ≥ 7)**
 
-| Sürüm | S/N 5–10 | S/N 10–15 | S/N 15–25 | Tümü | Yanlış alarm | Süre (s), p = P_fiz |
-|---|---|---|---|---|---|---|
-| Seri referans | 12/27 | 31/36 | 52/61 | 95/124 (%76,6) | 1/70 (%1,4) | — |
-| Paralel (son strateji) | 12/27 | 31/36 | 52/61 | 95/124 (%76,6) | 1/70 (%1,4) | Bekleniyor |
-| Paralel + `--onbin 10` (İ3) | 12/27 | 31/36 | 52/61 | 95/124 (%76,6) | 1/70 (%1,4) | Bekleniyor |
+| Sürüm                       | S/N 5–10 | S/N 10–15 | S/N 15–25 | Tümü           | Yanlış alarm | Süre (s), p = P_fiz |
+|---                          |---       |---        |---        |---             |---           |---                 |
+| Seri referans               | 12/27    | 31/36     | 52/61     | 95/124 (%76,6) | 1/70 (%1,4) | — |
+| Paralel (son strateji)      | 12/27    | 31/36     | 52/61     | 95/124 (%76,6) | 1/70 (%1,4) | Bekleniyor |
+| Paralel + `--onbin 10` (İ3) | 12/27    | 31/36     | 52/61     | 95/124 (%76,6) | 1/70 (%1,4) | Bekleniyor |
 
 Yerel D deneyinde Z4=2, SIMD=2, p=4 ile 240/240 yıldız referansla uyumludur. İ4'ün Z2 sürümündeki D çıktısı seri CSV ile bayt düzeyinde aynıdır. Z4+SIMD için referans uyumu, bayt düzeyinde eşitlik iddiası değildir.
 
