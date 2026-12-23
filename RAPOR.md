@@ -29,6 +29,9 @@ Toplam hesaplarında OpenMP `reduction` kullanılmıştır. En yüksek gücün d
 
 Spektrum düzeltme döngüsü `omp for schedule(static)` kullanılarak paralelleştirilmiştir. Medyan hesabında kullanılan geçici tampon her thread için ayrı oluşturulmuştur. Böylece veri yarışı önlenmiştir.
 
+G3-uzun girdisinde GCC 11.5 ve p=2 ile yapılan yerel ölçümlerde spektrum düzeltmesinin paralelleştirilmesiyle süre 2,784422 saniyeden 2,716871 saniyeye düşmüştür.
+Yaklaşık %2,43 süre azalması elde edilmiş ve tüm ölçümlerde seri referansla uyum sağlanmıştır. Elde edilen performans farkı sınırlıdır.
+
 ### İ1 – SIMD vektörleştirme
 
 `bls_periyot()` fonksiyonunda faz ve kutu indeksi hesaplamaları ile S ve C tamponlarına toplama işlemleri birbirinden ayrılmıştır. Faz ve kutu indeksleri 1024 elemanlık bloklar hâlinde `omp simd` kullanılarak hesaplanmıştır. Tamponlara toplama işlemi ise seri olarak bırakılmıştır.
@@ -41,13 +44,9 @@ Yapılan değişikliklerin performansa etkisini görmek için üç farklı seçe
 - `SIMD=1`: Sadece faz ve kutu indeksi hesaplamaları vektörleştirilmiştir.
 - `SIMD=2`: Faz ve kutu indeksi hesaplamaları ile maksimum güç hesabı vektörleştirilmiştir.
 
-Bu üç seçenek farklı veri setlerinde test edilmiş,
-çalışma süreleri ve doğruluk sonuçları karşılaştırılmıştır.
-`-fopt-info-vec` seçeneği ile derleyici çıktısı incelenmiştir.
-Faz ve kutu indeksi hesaplama döngüsünün (330. satır) ve maksimum güç hesaplama döngüsünün (375 ve 377. satırlar) 16 baytlık vektörlerle çalıştığı görülmüştür.
-Derleyici çıktısı `sonuc/laptop_i1_vector_report.txt` dosyasına kaydedilmiştir.
-
-Nihai derlemeden -fno-trapping-math bayrağı kaldırılmıştır. GCC 11.5 ortamında maksimum güç reduction işleminin 16 baytlık vektörlerle vektörleştirilmeye devam ettiği, faz hesaplama döngüsünün ise yeni derleyici çıktısında yer almadığı görülmüştür. p=2 ile yapılan karşılaştırmada bayraksız sürümün çalışma süreleri G1, G2 ve G3 için sırasıyla yaklaşık %69,9, %26,0 ve %26,4 daha yüksek ölçülmüştür. Tüm G1/G2/G3 doğruluk testleri başarılıdır. Ölçümler sonuc/laptop_bayrak_karsilastirma.csv dosyasına kaydedilmiştir.
+`-fopt-info-vec` seçeneği ile nihai sürümün derleyici çıktısı incelenmiştir.
+GCC 11.5 ortamında maksimum güç reduction satırına ilişkin 16 baytlık vektörleştirme bildirimi elde edilmiştir. Tüm G1/G2/G3 doğruluk testleri başarılıdır. 
+Derleyici çıktısı `sonuc/laptop_i1_vector_report_bayraksiz.txt` dosyasına kaydedilmiştir.
 
 ### İ3 – Ön kutulama
 
@@ -95,13 +94,15 @@ Kayan medyan pencerelerinin sınırları seri hesaplanmış, medyan işlemleri `
 | G2-karisik | | | | | | |
 | G3-uzun | | | | | | |
 
-**Tablo 4. Verim hızı, p = P_fiz, son strateji.** "Katlama hızı" = Σ (n_kullanilan × n_periyot) / süre; çıktı CSV'sinden hesaplanmaktadır.
+**Tablo 4. Verim hızı, p = P_fiz = 8, son strateji (GCC 13.3).** "Katlama hızı" = Σ (n_kullanilan × n_periyot) / süre; çıktı CSV'sinden hesaplanmaktadır.
 
-| Girdi | yıldız/s | katlama hızı (10⁹ nokta·periyot/s) |
-|---|---|---|
-| G1-ffi | | |
-| G2-karisik | | |
-| G3-uzun | | |
+| Girdi      | yıldız/s  | katlama hızı (10⁹ nokta·periyot/s) |
+|---         |---        |---                                 |
+| G1-ffi     | 69,405058 | 1,433234                           |
+| G2-karisik | 4,327854  | 2,781943                           | 
+| G3-uzun    | 0,866846  | 2,437351                           |
+
+En yüksek yıldız işleme hızı G1'de, en yüksek katlama hızı ise G2'de elde edilmiştir.
 
 **Tablo 5. Karp–Flatt deneysel seri payı e = (1/S − 1/p) / (1 − 1/p)**
 
@@ -126,16 +127,16 @@ Kayan medyan pencerelerinin sınırları seri hesaplanmış, medyan işlemleri `
 
 [Tabloların yorumu: hızlanmanın nerede doygunluğa ulaştığı, Karp–Flatt e değerinin p ile nasıl değiştiği ve bunun nedeni.]
 
-### Yerel ön deneyler (resmi sunucu ölçümü değildir)
+### Destekleyici yerel deneyler
 
 Betül'ün WSL ortamında GCC 15.2, `OMP_PLACES=cores`, `OMP_PROC_BIND=close` kullanılmıştır. İ4 ve Karp–Flatt deneyleri `--olc` medyanlarına dayanır; tekrarlanan medyanlar aritmetik ortalamayla birleştirilmiştir. İ3 süreleri tek çalıştırmadır.
 
-| p | G2 Z4 task (s) | G2 e | G3 Z2 (s) | G3 Z2+İ4 (s) | G3 Z2 e | G3 Z2+İ4 e |
-|---:|---:|---:|---:|---:|---:|---:|
-| 2 | 9.325382 | 0.5295 | 3.600640 | 3.517284 | 0.2127 | 0.1846 |
-| 4 | 5.272563 | 0.2432 | 2.378863 | 2.350165 | 0.2008 | 0.1944 |
-| 8 | 3.607209 | 0.1952 | 1.748361 | 1.575575 | 0.1936 | 0.1604 |
-| 12 | 3.262196 | 0.2009 | 1.575460 | 1.398471 | 0.1985 | 0.1660 |
+| p  | G2 Z4 task (s) | G2 e   | G3 Z2 (s) | G3 Z2+İ4 (s) | G3 Z2 e | G3 Z2+İ4 e |
+|---:|---:            |---:    |---:       |---:          |---:     |---:        |
+| 2  | 9.325382       | 0.5295 | 3.600640  | 3.517284     | 0.2127  | 0.1846     |
+| 4  | 5.272563       | 0.2432 | 2.378863  | 2.350165     | 0.2008  | 0.1944     |
+| 8  | 3.607209       | 0.1952 | 1.748361  | 1.575575     | 0.1936  | 0.1604     |
+| 12 | 3.262196       | 0.2009 | 1.575460  | 1.398471     | 0.1985  | 0.1660     |
 
 Seri referanslar G2 için 12,194078 s, G3 için 5,938238 s'dir. G2 deneyinde SIMD ve İ4 kapalıdır. G2'de e önce düşmüş, p=12'de hafif artmıştır; bu metrik seri işin yanında paralelleştirme ek yüklerini de içerir. G3'te İ4, p=8 ve p=12 için süreyi sırasıyla %9,88 ve %11,23 azaltmıştır.
 
@@ -166,6 +167,12 @@ Deneyler Rocky Linux sanal makinesinde 2 vCPU ve GCC 11.5 kullanılarak yapılm�
 
 En düşük süre chunk=32 ile elde edildiği için bu değer tercih edilmiştir. Seri sürüme göre yaklaşık 1,92 kat hızlanma sağlanmıştır. Chunk=1, 8 ve 32 arasındaki süre farkı düşüktür. Tüm ölçümlerde doğruluk korunmuştur.
 
+![Z2 chunk boyutu karşılaştırması](sekil/z2_chunk.png)
+
+**Spektrum düzeltmesi (G3, p=2)**
+
+![Spektrum düzeltmesi öncesi ve sonrası](sekil/z2_spektrum.png)
+
 **İ1 – SIMD karşılaştırması**
 
 | Girdi | p | SIMD=0 (s) | SIMD=1 (s) | SIMD=2 (s) |
@@ -179,6 +186,8 @@ En düşük süre chunk=32 ile elde edildiği için bu değer tercih edilmiştir
 
 Tüm deneylerde en düşük süre SIMD=2 ile elde edilmiştir. İki thread ile SIMD=0 durumuna göre G1'de %40,4, G2'de %23,8 ve G3'te %22,6 süre azalması sağlanmıştır. Tüm ölçümlerde seri referansla uyum sağlanmıştır.
 
+![İ1 SIMD karşılaştırması](sekil/i1_simd.png)
+
 **İ5 – Destekleyici bağlama deneyleri (G3, p=2)**
 
 | OMP_PLACES | OMP_PROC_BIND | Süre (s) |
@@ -190,7 +199,8 @@ Tüm deneylerde en düşük süre SIMD=2 ile elde edilmiştir. İki thread ile S
 
 Bağlama ayarları arasında belirgin bir süre farkı gözlemlenmemiştir. Sanal makine kullanıldığı için fiziksel çekirdek yerleşiminin etkisi tam olarak incelenememiştir.
 
-Ölçüm sonuçları `sonuc/laptop_z2.csv`, `sonuc/laptop_i1.csv` ve `sonuc/laptop_i5.csv` dosyalarında bulunmaktadır.
+Ölçüm sonuçları `sonuc/laptop_z2.csv`, `sonuc/laptop_z2_spektrum.csv`, `sonuc/laptop_i1.csv` ve `sonuc/laptop_i5.csv` dosyalarında bulunmaktadır. Grafikler `kod/grafik_beyza.py` ile oluşturulmuştur.
+
 ## 5. Doğruluk ve geri bulma
 
 **Tablo 7. Geri bulma (D-dogrulama, SDE ≥ 7)**
@@ -220,15 +230,19 @@ Yerel D deneyinde Z4=2, SIMD=2, p=4 ile 240/240 yıldız referansla uyumludur. �
 
 **Tablo 8. Dilim sonucu**
 
-| Alan | Sentetik prova | Gerçek sektör |
-|---|---|---|
-| Grup / sektör | 10 / sentetik | 10 / 61 |
-| Dilimdeki TIC sayısı / indirilen / atlanan | 100 sentetik yıldız | 718 paketlenen yıldız; diğer sayılar bekleniyor |
-| Toplam nokta sayısı | 1.557.083 | 11.195.179 |
-| Süre (s), p = P_fiz | | |
-| Güçlü aday sayısı | | |
-| Bilinen TOI geri bulma (bulunan / dilimdeki) | 31/39 | |
-| `yanlis_pozitif_adayi` / `incelenecek` | 10 / 18 | |
+| Alan                                         | Sentetik prova      | Gerçek sektör                  |
+|----------------------------------------------|---------------------|--------------------------------|
+| Grup / sektör                                | 10 / sentetik       | 10 / 61                        |
+| Dilimdeki TIC sayısı / indirilen / atlanan   | 100 sentetik yıldız | 718 / 718 paketlenen / 0 eksik |
+| Toplam nokta sayısı                          | 1.557.083           | 11.195.179                     |
+| Süre (s), p = P_fiz                          |                     | 196,922 (p=2, VM, tek koşu)    |
+| Güçlü aday sayısı                            |                     | 84                             |
+| Bilinen TOI geri bulma (bulunan / dilimdeki) | 31/39               | 22/29                          |
+| `yanlis_pozitif_adayi` / `incelenecek`       | 10 / 18             | 52 / 15                        |
+
+
+
+
 
 **Tablo 9. İnceleme formları özeti**
 
@@ -237,7 +251,13 @@ Yerel D deneyinde Z4=2, SIMD=2, p=4 ile 240/240 yıldız referansla uyumludur. �
 | | | | | | | |
 | | | | | | | |
 
-Sentetik provada p=4 yerel süre 25,058 s, geri bulma 41/60 ve yanlış alarm 1/26'dır. Normal yıldızlarda 41/51, aktif yıldızlarda 0/9 gezegen bulunmuştur. İncelenecek 18 aday için form üretilmiştir. Gerçek sektör taraması henüz tamamlanmamıştır.
+Sentetik provada p=4 yerel süre 25,058 s, geri bulma 41/60 ve yanlış alarm 1/26'dır. Normal yıldızlarda 41/51, aktif yıldızlarda 0/9 gezegen bulunmuştur.
+İncelenecek 18 aday için form üretilmiştir.
+
+TESS'in 61. sektörüne ait 718 yıldız ve 11.195.179 gözlem noktası p=2 ile 196,922 saniyede taranmıştır. Eksik veya tekrarlanan TIC bulunmamıştır.
+Her 20 yıldızda bir seçilen 36 yıldızlık örneklemde seri referansla tam uyum sağlanmıştır.
+Tarama sonucunda 84 güçlü aday belirlenmiş ve bilinen TOI geri bulma oranı 22/29 (%75,86) olarak hesaplanmıştır.
+Grup kataloğunda 52 yanlış pozitif adayı ve incelenmesi gereken 15 aday belirlenmiştir.
 
 [Dilimde öne çıkan adaylar ve inceleme formlarındaki kararların gerekçesi.]
 
@@ -251,12 +271,23 @@ Aktif yıldızlardaki düşük geri bulma, detrend ve sinyal ayrıştırma yönt
 
 | Öğrenci (ad, no: ilk 2 ve son 3 hane, ör. 23\*\*\*490) | Üstlendiği adımlar (Z/İ) | Ortak işe katkısı (indirme, prova, inceleme) |
 |---|---|---|
-| Betül (no bekleniyor) | Z3, İ3, İ4 | Karp–Flatt, D doğrulama, sentetik prova, grafikler ve rapor |
-| | | |
-| | | |
+| Betül Yağlı 23\*\*\*558     | Z3, İ3, İ4 | Karp–Flatt, D doğrulama, sentetik prova, grafikler ve rapor |
+| Beyza Yağlı 23\*\*\*557     | Z2, İ1, İ5 (ortak), spektrum düzeltmesi | Gerçek veri taraması, seri referans doğrulaması, TOI eşleştirmesi, aday formları, Tablo 4, grafikler ve rapor |
+| Mustafa Bozkurt 22\*\*\* | | |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
 
 Betül, ChatGPT'den `kod/bls_paralel.c` dosyasındaki Z3 ve İ4 tasarımı/kod düzenlemeleri, deney komutları, `kod/grafik_betul.py`, sonuç yorumlama, inceleme formu taslakları ve `RAPOR.md` metni için destek almıştır. Derleme ve yerel doğrulama deneyleri öğrenci tarafından yürütülmüştür.
-
+Beyza, ChatGPT'den bls_paralel.c dosyasındaki Z2, spektrum düzeltme kod düzenlemeleri, kod/grafik_beyza.py, aday incelemesi, sonuçların yorumlanma konusunda destek almıştır. Test ve doğrulamalar öğrenci tarafından gerçekleştirilmiştir.
 [Hazır koddan ya da yapay zekâ araçlarından alınan her parça burada belirtilmelidir: hangi dosya, hangi kısım, hangi araç. Kullanılmadıysa "Kullanılmamıştır." yazılmalıdır.]
+
+
+## Kaynaklar ve teşekkür
+
+- TESS SPOC 2 dakikalık ışık eğrileri, MAST: doi:10.17909/t9-nmc8-f686
+- G. R. Ricker vd., "Transiting Exoplanet Survey Satellite (TESS)," JATIS, 1(1), 014003, 2015.
+- J. M. Jenkins vd., "The TESS science processing operations center," Proc. SPIE 9913, 2016.
+
+This work includes data collected by the TESS mission. Funding for the TESS mission is provided by NASA's Science Mission Directorate.
+
+This research has made use of the Exoplanet Follow-up Observation Program (ExoFOP; doi:10.26134/ExoFOP5) website, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.
