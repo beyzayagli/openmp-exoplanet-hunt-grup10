@@ -1,0 +1,21 @@
+cc -O3 -march=native -fopenmp -Wall -Wextra -DSIMD=2 -fno-trapping-math -fopt-info-vec -DYONTEM_ADI=\"i1_vec\" -I../ortak -o bls_paralel bls_paralel.c -lm
+bls_paralel.c:584:13: optimized: basic block part vectorized using 16 byte vectors
+bls_paralel.c:375:17: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:377:28: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:375:17: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:357:23: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:357:23: optimized:  loop versioned for vectorization because of possible aliasing
+bls_paralel.c:330:32: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:460:23: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:275:23: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:275:23: optimized: loop vectorized using 8 byte vectors
+bls_paralel.c:257:23: optimized: loop vectorized using 16 byte vectors
+bls_paralel.c:257:23: optimized: loop vectorized using 8 byte vectors
+bls_paralel.c:476:32: optimized: basic block part vectorized using 16 byte vectors
+bls_paralel.c:516:9: optimized: basic block part vectorized using 16 byte vectors
+bls_paralel.c:516:9: optimized: basic block part vectorized using 16 byte vectors
+bls_paralel.c:516:9: optimized: basic block part vectorized using 16 byte vectors
+bls_paralel.c:550:13: optimized: basic block part vectorized using 16 byte vectors
+bls_paralel.c:584:13: optimized: basic block part vectorized using 16 byte vectors
+bls_paralel.c:768:10: optimized: basic block part vectorized using 16 byte vectors
+bls_paralel.c:785:18: optimized: basic block part vectorized using 16 byte vectors
