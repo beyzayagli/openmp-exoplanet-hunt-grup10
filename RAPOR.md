@@ -59,7 +59,7 @@ cores/threads ve close/spread karşılaştırılmıştır. Mustafa’nın 51 ko�
 
 | Alan | Değer |
 | --- | --- |
-| Makine | DESKTOP-V1OMILN; Intel i7-11800H, WSL2 Ubuntu 24.04, Windows 11; RAM 7,6 GiB, dengeli güç modu |
+| Makine | DESKTOP-V1OMILN; Intel i7-11800H, WSL2 Ubuntu 24.04, Windows 11; RAM 7,6 GiB, yüksek performans güç modu (şarjda) |
 | Fiziksel / mantıksal / NUMA | 8 / 16 / 1 |
 | Çekirdek ve frekans | Tek tür, HT; 2,3–4,6 GHz |
 | Derleyici | GCC 13.3.0 libgomp; Clang 18.1.3 libomp |
