@@ -400,11 +400,11 @@ Aktif yıldızlarda detrend ve sinyal ayrıştırma geliştirilmelidir. WSL/VM s
 | --- | --- | --- |
 | Betül Yağlı 23***558 | Z3, İ3, İ4 | D doğrulama, prova, Karp–Flatt, analiz, beş form, rapor |
 | Beyza Yağlı 23***557 | Z2, İ1, İ5, spektrum | Gerçek tarama, TOI, doğrulama, formlar, grafikler, rapor |
-| Mustafa Bozkurt 22*** (son üç hane teyit bekliyor) | Z1, Z4, İ2, İ5 | Performans ölçümleri, aday formları |
+| Mustafa Bozkurt 22***323 | Z1, Z4, İ2, İ5 | Performans ölçümleri, aday formları |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
 
-Betül ChatGPT’den bls_paralel.c Z3/İ4, grafik_betul.py, analiz_final.py, deney komutları, aday formları ve rapor için destek almıştır. Beyza ChatGPT’den Z2, spektrum, grafik_beyza.py, aday inceleme ve yorumlama için destek almıştır. Mustafa Claude’dan Z4 A/B taslağı, libgomp görev sınırı, İ5 planı, komutlar ve rapor taslağı için destek almıştır. Test ve ölçümler öğrencilerce yürütülmüştür. Mustafa’nın diğer adımlardaki AI kullanımı teyit beklemektedir.
+Betül ChatGPT’den bls_paralel.c Z3/İ4, grafik_betul.py, analiz_final.py, deney komutları, aday formları ve rapor için destek almıştır. Beyza ChatGPT’den Z2, spektrum, grafik_beyza.py, aday inceleme ve yorumlama için destek almıştır. Mustafa Claude’dan bls_paralel.c dosyasındaki Z1, İ2 ve Z4 kodu, Makefile, çalıştırma ve ölçüm betikleri, İ5 deney planı, sonuçların yorumlanması, rapor notları, beş aday formu ve D çıktısının kontrolü için destek almıştır. Strateji seçimleri grupça ölçümlere göre yapılmış, performans ölçümlerini kendi bilgisayarında çalıştırmıştır. Test ve ölçümler öğrencilerce yürütülmüştür.
 
 ## Kaynaklar ve teşekkür
 
