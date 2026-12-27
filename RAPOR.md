@@ -1,135 +1,182 @@
 # Ötegezegen Avı: Grup 10 Raporu
 
-> Bu dosya bir şablondur. Köşeli parantez içindeki açıklamalar silinip yerine grubun metni yazılmalıdır. Tablolar dışındaki metin toplamda en çok 1500 kelime olmalıdır. Şekiller `sekil/` klasörüne konmalı ve rapora `![Şekil 1](sekil/...)` biçiminde eklenmelidir.
-
 | Alan | Değer |
-|---|---|
+| --- | --- |
 | Grup | 10 |
-| Sözcü öğrenci no | 23\*\*\*490 biçiminde |
+| Sözcü öğrenci no | TEYİT BEKLİYOR |
 | Depo | https://github.com/beyzayagli/openmp-exoplanet-hunt-grup10 |
 | Gerçek veri | Sektör 61, `grup10.lcb` |
 
 ## 1. Özet
 
-[3–5 cümle: seçilen son strateji, G2'de p = P_fiz için elde edilen hızlanma, D kümesindeki geri bulma oranı ve dilimde bulunan güçlü aday sayısı.]
+Tek OpenMP takımı içinde task/taskloop, 512 periyotluk bloklar ve SIMD=2 nihai strateji olarak seçilmiştir. G2 için sekiz thread ile GCC 6,42, Clang 8,28 kat hızlanma sağlamıştır. D kümesinde geri bulma 95/124 (%76,6), yanlış alarm 1/70 (%1,4) olmuştur. Sektör 61 taramasında 718 yıldızdan 84 güçlü aday belirlenmiştir.
 
 ## 2. Paralelleştirme stratejisi
 
+### Z1 – Dış yıldız paralelliği
+
+Yıldız döngüsü `omp parallel for schedule(runtime)` ile dağıtılmıştır. Static, dynamic,1 ve guided karşılaştırılmıştır; az ve heterojen yıldızlarda dış paralellik sınırlıdır.
+
 ### Z2 – İç periyot paralelliği
 
-`yildiz_ara()` fonksiyonundaki periyot döngüsü `omp parallel` ve `omp for schedule(runtime)` kullanılarak paralelleştirilmiştir. Thread'lerin aynı S ve C tamponlarını kullanmasından kaynaklanabilecek veri yarışını önlemek için her thread'e ayrı tampon oluşturulmuştur. İşlemler tamamlandıktan sonra bu tamponlar serbest bırakılmıştır.
-
-Her periyodun hesaplama süresi aynı olmadığından dinamik zamanlama tercih edilmiştir. G3 veri setinde farklı chunk boyutları denenmiş ve en düşük süre chunk=32 ile elde edilmiştir. Z2'nin diğer paralelleştirme yöntemlerinden bağımsız olarak test edilmesi için `Z2_ONLY` seçeneği kullanılmıştır.
+Periyot döngüsü `omp parallel` ve `omp for schedule(runtime)` ile dağıtılmış, S/C tamponları thread’e özel tutulmuştur. G3 ön deneyinde dynamic,32 seçilmiştir; `Z2_ONLY` bağımsız ölçüm sağlar.
 
 ### Z3 – Reduction ve argmax
 
-Toplam hesaplarında OpenMP `reduction` kullanılmıştır. En yüksek gücün değeriyle birlikte indeksini korumak için `ArgMax` yapısı ve `declare reduction` tanımlanmıştır. Eşit güç durumunda küçük indeks seçilerek seri taramanın eşitlik davranışı korunmuştur.
+Toplamlarda reduction, maksimum güç ve indeks için `ArgMax` ve `declare reduction` kullanılmıştır. Eşitlikte küçük indeks seçilir.
 
 ### Spektrum düzeltme
 
-Spektrum düzeltme döngüsü `omp for schedule(static)` kullanılarak paralelleştirilmiştir. Medyan hesabında kullanılan geçici tampon her thread için ayrı oluşturulmuştur. Böylece veri yarışı önlenmiştir.
+Statik dağıtım ve özel medyan tamponları kullanılmıştır. GCC 11.5, p=2 G3 ön deneyinde 2,784422 → 2,716871 s (%2,43) ölçülmüştür.
 
-G3-uzun girdisinde GCC 11.5 ve p=2 ile yapılan yerel ölçümlerde spektrum düzeltmesinin paralelleştirilmesiyle süre 2,784422 saniyeden 2,716871 saniyeye düşmüştür.
-Yaklaşık %2,43 süre azalması elde edilmiş ve tüm ölçümlerde seri referansla uyum sağlanmıştır. Elde edilen performans farkı sınırlıdır.
+### Z4 – İç içe paralellik ve görevler
 
-### İ1 – SIMD vektörleştirme
+A (`Z4=1`) dış takım min(yıldız,p), iç takım p/dış olacak biçimde iki aktif seviye kullanır; `Z4_IC` ayarlanabilir. B (`Z4=2`) tek takımda yıldız task ve periyot taskloop grainsize(1), bloklara özel S/C kullanır. G2 yük dengesizliği nedeniyle B ve 512 blok seçilmiştir.
 
-`bls_periyot()` fonksiyonunda faz ve kutu indeksi hesaplamaları ile S ve C tamponlarına toplama işlemleri birbirinden ayrılmıştır. Faz ve kutu indeksleri 1024 elemanlık bloklar hâlinde `omp simd` kullanılarak hesaplanmıştır. Tamponlara toplama işlemi ise seri olarak bırakılmıştır.
+### İ1 – SIMD
 
-Maksimum BLS gücünü bulmak için `omp simd reduction(max:yerel_max)` kullanılmıştır. Maksimum değerin hangi indekste bulunduğunu belirlemek için ikinci bir tarama yapılmıştır.
+1024 elemanlık bloklarda faz/kutu indeksleri SIMD ile hesaplanır; tampon toplaması seridir. SIMD=2 ayrıca maksimum güç reduction ve ikinci indeks taraması kullanır. GCC 11.5 bayraksız vektör raporunda 16 baytlık vektörleştirme görülmüştür.
 
-Yapılan değişikliklerin performansa etkisini görmek için üç farklı seçenek oluşturulmuştur:
+### İ2 – LPT
 
-- `SIMD=0`: SIMD optimizasyonları kapalıdır.
-- `SIMD=1`: Sadece faz ve kutu indeksi hesaplamaları vektörleştirilmiştir.
-- `SIMD=2`: Faz ve kutu indeksi hesaplamaları ile maksimum güç hesabı vektörleştirilmiştir.
-
-`-fopt-info-vec` seçeneği ile nihai sürümün derleyici çıktısı incelenmiştir.
-GCC 11.5 ortamında maksimum güç reduction satırına ilişkin 16 baytlık vektörleştirme bildirimi elde edilmiştir. Tüm G1/G2/G3 doğruluk testleri başarılıdır. 
-Derleyici çıktısı `sonuc/laptop_i1_vector_report_bayraksiz.txt` dosyasına kaydedilmiştir.
+Yıldızlar n × T tahmini maliyetine göre azalan sırada dynamic,1 ile dağıtılır. Ön deneyde G2 p=2 süresi %19,22 azalmıştır.
 
 ### İ3 – Ön kutulama
 
-Mevcut `--onbin` seçeneğiyle 0, 5, 10, 20 ve 30 dakikalık kutular denenmiştir. 10 dakika, yerel deneyde geri bulma ve yanlış alarm sayılarını değiştirmeden süreyi %57,25 azaltmıştır.
+Mevcut --onbin ile 0–30 dakika denenmiştir. 10 dakika aynı toplam geri bulma ve yanlış alarm ile ön deney süresini %57,25 azaltmıştır.
 
 ### İ4 – Paralel detrend
 
-Kayan medyan pencerelerinin sınırları seri hesaplanmış, medyan işlemleri `omp for schedule(static)` ve thread'e özel tamponlarla paralelleştirilmiştir. Sonlu değerlerin sıkıştırılması, MAD filtresi ve ortalama hesabı korunmuştur. `I4=0` varsayılandır. `if(!omp_in_parallel())` koşulu nedeniyle Z4'ün aktif paralel bölgesinde yeni aktif takım kurulmaz.
+Pencere sınırları seri, medyanlar statik dağıtım ve özel tamponlarla hesaplanır; sıkıştırma, MAD ve ortalama korunur. Aktif paralel bölgede yeni aktif takım kurulmaz; nihai I4=0.
 
-[Z1–Z4 adımlarının nasıl gerçeklendiği anlatılmalıdır. Z4 kararı ölçümle gerekçelendirilmelidir: hangi strateji neden seçilmiştir, diğerleri hangi girdide neden geride kalmıştır. Yapılan ileri adımlar (İ1–İ5) belirtilmelidir.]
+### İ5 – Thread bağlama
+
+cores/threads ve close/spread karşılaştırılmıştır. Mustafa’nın 51 koşusu referansla uyumludur. WSL2 sanal topolojisi fiziksel yerleşimi garanti etmez; Beyza’nın 2 vCPU deneyinde fark %3’ten azdır.
 
 ## 3. Ölçüm ortamı
 
 **Tablo 1. Ölçüm ortamı**
 
 | Alan | Değer |
-|---|---|
-| Sunucu / işlemci modeli | |
-| Fiziksel çekirdek / mantıksal işlemci / NUMA düğümü | |
-| Çekirdek türleri (ör. P/E) ve frekans | |
-| Derleyiciler ve sürümleri | |
-| Derleme bayrakları | |
-| `OMP_PLACES` / `OMP_PROC_BIND` | |
-| Tekrar sayısı / raporlanan istatistik | |
+| --- | --- |
+| Makine | DESKTOP-V1OMILN; Intel i7-11800H, WSL2 Ubuntu 24.04, Windows 11; RAM 7,6 GiB, dengeli güç modu |
+| Fiziksel / mantıksal / NUMA | 8 / 16 / 1 |
+| Çekirdek ve frekans | Tek tür, HT; 2,3–4,6 GHz |
+| Derleyici | GCC 13.3.0 libgomp; Clang 18.1.3 libomp |
+| Temel bayraklar | `-O3 -march=native -fopenmp -Wall -Wextra` |
+| Nihai ek bayraklar | `-DZ4=2 -DZ4_BLOK=512 -DSIMD=2 -DI4=0` |
+| Bağlama | cores / close |
+| İstatistik | 1 ısınma + 5 tekrar, medyan (`--olc`) |
+
+Ortak sunucu sağlanmadığından ölçümler kişisel dizüstünde alınmıştır. Güncel Makefile’da `-fno-trapping-math` yoktur.
 
 ## 4. Süre ve hızlanma
 
-**Tablo 2. Süre (s), girdi: ______ , derleyici: ______** (G1, G2, G3 için ayrı tablo)
+**Tablo 2. G1-ffi, gcc-13.3 — süre (s)**
 
-| p | Seri | Dış, `static` | Dış, `dynamic,1` | İç (periyot) | Son strateji (Z4) |
-|---|---|---|---|---|---|
-| 1 | | | | | |
-| 2 | | | | | |
-| 4 | | | | | |
-| 8 | | | | | |
-| 16 | | | | | |
-| P_fiz = | | | | | |
-| P_mant = | | | | | |
+| p | Seri | Dış static | Dış dynamic,1 | İç periyot | Son Z4 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 7,486699 | 7,241869 | 7,193954 | 7,206578 | 5,153227 |
+| 2 | — | 4,032912 | 4,018566 | 3,828473 | 2,759887 |
+| 4 | — | 2,371487 | 2,235778 | 2,033609 | 1,736423 |
+| 8 (P_fiz) | — | 1,327677 | 1,290838 | 1,277153 | 0,922123 |
+| 16 (P_mant) | — | 0,892628 | 0,898446 | 1,038993 | 0,666361 |
 
-**Tablo 3. Hızlanma S = T_seri / T_p ve verim E = S / p, p = P_fiz**
+**Tablo 2. G2-karisik, gcc-13.3 — süre (s)**
 
-| Girdi | Dış dyn.: S | Dış dyn.: E | İç: S | İç: E | Son strateji: S | Son strateji: E |
-|---|---|---|---|---|---|---|
-| G1-ffi | | | | | | |
-| G2-karisik | | | | | | |
-| G3-uzun | | | | | | |
+| p | Seri | Dış static | Dış dynamic,1 | İç periyot | Son Z4 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 11,861376 | 11,696404 | 11,654494 | 11,485241 | 10,587616 |
+| 2 | — | 10,421817 | 8,103143 | 6,601706 | 7,111291 |
+| 4 | — | 7,302874 | 6,416373 | 3,994432 | 3,407036 |
+| 8 (P_fiz) | — | 6,390792 | 6,471580 | 2,607653 | 1,848491 |
+| 16 (P_mant) | — | 6,682855 | 6,527381 | 2,139509 | 1,443037 |
 
-**Tablo 4. Verim hızı, p = P_fiz = 8, son strateji (GCC 13.3).** "Katlama hızı" = Σ (n_kullanilan × n_periyot) / süre; çıktı CSV'sinden hesaplanmaktadır.
+**Tablo 2. G3-uzun, gcc-13.3 — süre (s)**
 
-| Girdi      | yıldız/s  | katlama hızı (10⁹ nokta·periyot/s) |
-|---         |---        |---                                 |
-| G1-ffi     | 69,405058 | 1,433234                           |
-| G2-karisik | 4,327854  | 2,781943                           | 
-| G3-uzun    | 0,866846  | 2,437351                           |
+| p | Seri | Dış static | Dış dynamic,1 | İç periyot | Son Z4 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 6,116222 | 5,979532 | 5,919246 | 5,961044 | 5,395628 |
+| 2 | — | 5,778048 | 5,938056 | 3,584400 | 3,038602 |
+| 4 | — | 5,999104 | 5,964663 | 2,106840 | 1,892313 |
+| 8 (P_fiz) | — | 5,920456 | 5,926894 | 1,247876 | 1,153608 |
+| 16 (P_mant) | — | 5,946430 | 5,965075 | 0,969674 | 0,947362 |
 
-En yüksek yıldız işleme hızı G1'de, en yüksek katlama hızı ise G2'de elde edilmiştir.
+**Tablo 2. G1-ffi, clang-18.1 — süre (s)**
 
-**Tablo 5. Karp–Flatt deneysel seri payı e = (1/S − 1/p) / (1 − 1/p)**
+| p | Seri | Dış static | Dış dynamic,1 | İç periyot | Son Z4 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 5,991648 | — | — | — | 5,186672 |
+| 2 | — | — | — | — | 2,921057 |
+| 4 | — | — | — | — | 1,654574 |
+| 8 (P_fiz) | — | — | — | — | 0,914670 |
+| 16 (P_mant) | — | — | — | — | 0,756490 |
 
-| p | G2, son strateji: e | G3, iç: e | G3, iç + paralel detrend (İ4): e |
-|---|---|---|---|
-| 2 | | | |
-| 4 | | | |
-| 8 | | | |
-| P_fiz | | | |
+**Tablo 2. G2-karisik, clang-18.1 — süre (s)**
 
-**Tablo 6. Schedule ve strateji karşılaştırması, p = P_fiz, süre (s)**
+| p | Seri | Dış static | Dış dynamic,1 | İç periyot | Son Z4 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 10,518665 | — | — | — | 6,823103 |
+| 2 | — | — | — | — | 3,625344 |
+| 4 | — | — | — | — | 2,049727 |
+| 8 (P_fiz) | — | — | — | — | 1,270193 |
+| 16 (P_mant) | — | — | — | — | 0,998245 |
+
+**Tablo 2. G3-uzun, clang-18.1 — süre (s)**
+
+| p | Seri | Dış static | Dış dynamic,1 | İç periyot | Son Z4 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 5,247017 | — | — | — | 3,417959 |
+| 2 | — | — | — | — | 2,228817 |
+| 4 | — | — | — | — | 1,281937 |
+| 8 (P_fiz) | — | — | — | — | 0,814631 |
+| 16 (P_mant) | — | — | — | — | 0,795823 |
+
+—: ölçülmedi veya seri referans için uygulanmaz. Clang yalnız seri ve nihai strateji; guided, LPT ve SIMD’siz Z4 yalnız p=8 ölçülmüştür. 95 kaydın tamamında dogru=1; 89 paralel kayıt ve 6 seri referans vardır.
+
+**Tablo 3. GCC, p=8: hızlanma S ve verim E (%)**
+
+| Girdi | Dış S | Dış E | İç S | İç E | Z4 S | Z4 E |
+| --- | --- | --- | --- | --- | --- | --- |
+| G1-ffi | 5,800 | 72,50 | 5,862 | 73,28 | 8,119 | 101,49 |
+| G2-karisik | 1,833 | 22,91 | 4,549 | 56,86 | 6,417 | 80,21 |
+| G3-uzun | 1,032 | 12,90 | 4,901 | 61,27 | 5,302 | 66,27 |
+
+**Tablo 4. GCC, p=8: işlem hacmi**
+
+| Girdi | Yıldız/s | Katlama (10⁹ nokta·periyot/s) |
+| --- | --- | --- |
+| G1-ffi | 69,405058 | 1,433234 |
+| G2-karisik | 4,327854 | 2,781943 |
+| G3-uzun | 0,866846 | 2,437351 |
+
+Katlama hızı Σ(n_kullanilan × n_periyot)/süre olarak hesaplanmıştır.
+
+**Tablo 5. GCC: Karp–Flatt e = (1/S − 1/p)/(1 − 1/p)**
+
+| p | G2 Z4 | G3 iç | G3 iç+İ4 |
+| --- | --- | --- | --- |
+| 2 | 0,1991 | 0,1721 | 0,0761 |
+| 4 | 0,0496 | 0,1260 | 0,0402 |
+| 8 | 0,0352 | 0,0903 | 0,0507 |
+| 16 | 0,0631 | 0,1024 | 0,0751 |
+
+**Tablo 6. GCC, p=8: strateji süreleri (s)**
 
 | Strateji | G1-ffi | G2-karisik | G3-uzun |
-|---|---|---|---|
-| Dış, `static` | | | |
-| Dış, `dynamic,1` | | | |
-| Dış, `guided` | | | |
-| Dış, LPT + `dynamic,1` (İ2) | | | |
-| İç, chunk = ____ | | | |
-| İç içe / task + taskloop (Z4) | | | |
-| + `simd` (İ1) | | | |
+| --- | --- | --- | --- |
+| Dış static | 1,327677 | 6,390792 | 5,920456 |
+| Dış dynamic,1 | 1,290838 | 6,471580 | 5,926894 |
+| Dış guided | 1,275130 | 6,587855 | 5,941204 |
+| LPT + dynamic,1 | 1,278212 | 6,356529 | 5,935162 |
+| İç dynamic,32 | 1,277153 | 2,607653 | 1,247876 |
+| Z4 SIMD’siz | 1,270309 | 2,179377 | 1,187299 |
+| Z4 + SIMD | 0,922123 | 1,848491 | 1,153608 |
 
-[Tabloların yorumu: hızlanmanın nerede doygunluğa ulaştığı, Karp–Flatt e değerinin p ile nasıl değiştiği ve bunun nedeni.]
+G1 dış paralellikten yararlanırken G3 tek yıldız nedeniyle dış dağıtımda doygundur. G2’de Z4 p=8 hızlanması 6,42, p=16 8,22’dir; e önce düşüp sonra artar. G3 iç+İ4 p=16 (0,813 s), GCC Z4’ten (0,947 s) hızlıdır; Z4 genel amaçlı seçimdir. Negatif e değerleri farklı optimizasyonlar ve süperlineer hızlanma nedeniyle oluşabilir; gerçek negatif seri pay değildir.
 
-### Destekleyici yerel deneyler
+### Destekleyici deneyler
 
-Betül'ün WSL ortamında GCC 15.2, `OMP_PLACES=cores`, `OMP_PROC_BIND=close` kullanılmıştır. İ4 ve Karp–Flatt deneyleri `--olc` medyanlarına dayanır; tekrarlanan medyanlar aritmetik ortalamayla birleştirilmiştir. İ3 süreleri tek çalıştırmadır.
 
 | p  | G2 Z4 task (s) | G2 e   | G3 Z2 (s) | G3 Z2+İ4 (s) | G3 Z2 e | G3 Z2+İ4 e |
 |---:|---:            |---:    |---:       |---:          |---:     |---:        |
@@ -138,14 +185,12 @@ Betül'ün WSL ortamında GCC 15.2, `OMP_PLACES=cores`, `OMP_PROC_BIND=close` ku
 | 8  | 3.607209       | 0.1952 | 1.748361  | 1.575575     | 0.1936  | 0.1604     |
 | 12 | 3.262196       | 0.2009 | 1.575460  | 1.398471     | 0.1985  | 0.1660     |
 
-Seri referanslar G2 için 12,194078 s, G3 için 5,938238 s'dir. G2 deneyinde SIMD ve İ4 kapalıdır. G2'de e önce düşmüş, p=12'de hafif artmıştır; bu metrik seri işin yanında paralelleştirme ek yüklerini de içerir. G3'te İ4, p=8 ve p=12 için süreyi sırasıyla %9,88 ve %11,23 azaltmıştır.
 
 | Z4=2, SIMD=2, p=8 | İ4 kapalı (s) | İ4 açık (s) | Süre azalması |
 |---|---:|---:|---:|
 | G2 | 2,404270 | 2,375637 | %1,19 |
 | G3 | 1,416513 | 1,412995 | %0,25 |
 
-Z4 ile belirgin İ4 kazancı gözlenmemiştir; küçük farklar ölçüm dalgalanması olabilir. Tüm bu karşılaştırmalarda referans doğrulaması başarılıdır.
 
 ![G2 Karp–Flatt](sekil/g2_karp_flatt.png)
 ![G3 Karp–Flatt](sekil/i4_karp_flatt.png)
@@ -153,7 +198,6 @@ Z4 ile belirgin İ4 kazancı gözlenmemiştir; küçük farklar ölçüm dalgala
 ![İ4 hızlanma](sekil/i4_speedup.png)
 ### Beyza'nın yerel deneyleri
 
-Deneyler Rocky Linux sanal makinesinde 2 vCPU ve GCC 11.5 kullanılarak yapılmıştır. İ5 dışındaki deneylerde `OMP_PLACES=cores` ve `OMP_PROC_BIND=close` kullanılmıştır.
 
 **Z2 – Chunk boyutu karşılaştırması (G3, p=2)**
 
@@ -165,7 +209,6 @@ Deneyler Rocky Linux sanal makinesinde 2 vCPU ve GCC 11.5 kullanılarak yapılm�
 | 32 | 2.659978 |
 | 64 | 2.792023 |
 
-En düşük süre chunk=32 ile elde edildiği için bu değer tercih edilmiştir. Seri sürüme göre yaklaşık 1,92 kat hızlanma sağlanmıştır. Chunk=1, 8 ve 32 arasındaki süre farkı düşüktür. Tüm ölçümlerde doğruluk korunmuştur.
 
 ![Z2 chunk boyutu karşılaştırması](sekil/z2_chunk.png)
 
@@ -184,7 +227,6 @@ En düşük süre chunk=32 ile elde edildiği için bu değer tercih edilmiştir
 | G2 | 2 | 10.898736 | 8.846535 | 8.305831 |
 | G3 | 2 | 5.436869 | 4.296102 | 4.205962 |
 
-Tüm deneylerde en düşük süre SIMD=2 ile elde edilmiştir. İki thread ile SIMD=0 durumuna göre G1'de %40,4, G2'de %23,8 ve G3'te %22,6 süre azalması sağlanmıştır. Tüm ölçümlerde seri referansla uyum sağlanmıştır.
 
 ![İ1 SIMD karşılaştırması](sekil/i1_simd.png)
 
@@ -197,23 +239,102 @@ Tüm deneylerde en düşük süre SIMD=2 ile elde edilmiştir. İki thread ile S
 | threads | spread | 2.143664 |
 | cores | close | 2.168121 |
 
-Bağlama ayarları arasında belirgin bir süre farkı gözlemlenmemiştir. Sanal makine kullanıldığı için fiziksel çekirdek yerleşiminin etkisi tam olarak incelenememiştir.
 
-Ölçüm sonuçları `sonuc/laptop_z2.csv`, `sonuc/laptop_z2_spektrum.csv`, `sonuc/laptop_i1.csv` ve `sonuc/laptop_i5.csv` dosyalarında bulunmaktadır. Grafikler `kod/grafik_beyza.py` ile oluşturulmuştur.
+**Z1: Mustafa'nın yerel ölçümleri (GCC 13.3, cores,close), süre (s)**
+
+| p | G1 static | G1 dynamic,1 | G1 guided | G2 static | G2 dynamic,1 | G2 guided |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 7,250 | 7,798 | 7,267 | 11,574 | 12,379 | 11,878 |
+| 2 | 3,910 | 4,136 | 4,053 | 10,317 | 8,920 | 10,451 |
+| 4 | 2,369 | 2,254 | 2,238 | 7,868 | 6,843 | 7,040 |
+| 8 | 1,454 | 1,366 | 1,298 | 7,180 | 6,446 | 6,365 |
+| 16 | 1,239 | 0,984 | 0,843 | 6,950 | 6,431 | 6,335 |
+
+
+**İ2: Mustafa'nın yerel ölçümleri (GCC 13.3, bağlama ayarsız), süre (s)**
+
+| Girdi | p | Dynamic,1 | LPT + dynamic,1 | Süre azalması (%) |
+|---|---:|---:|---:|---:|
+| G1 | 2 | 4,151667 | 4,203043 | -1,24 |
+| G1 | 4 | 2,449447 | 2,427421 | 0,90 |
+| G1 | 8 | 1,476869 | 1,485068 | -0,56 |
+| G2 | 2 | 8,478066 | 6,848248 | 19,22 |
+| G2 | 4 | 6,772123 | 6,704290 | 1,00 |
+| G2 | 8 | 6,627101 | 6,615934 | 0,17 |
+
+
+**Z4: Mustafa'nın yerel WSL ölçümleri (i7-11800H, 8 fiziksel/16 mantıksal, GCC 13.3, bağlama ayarsız, `--olc` medyanı), p=8**
+
+| Girdi | Seri (s) | A (s) | A 1×p (s) | B (s) | B hızlanma |
+|---|---:|---:|---:|---:|---:|
+| G1 | 7,11 | 1,47 | 1,44 | 1,48 | 4,79 |
+| G2 | 11,51 | 6,73 | 2,65 | 2,34 | 4,91 |
+| G3 | 6,04 | 1,48 | 1,31 | 1,35 | 4,46 |
+
+| B blok boyu, p=8 | G1 (s) | G2 (s) | G3 (s) |
+|---:|---:|---:|---:|
+| 256 | 1,46 | 6,65 | 1,33 |
+| 512 | 1,48 | 2,34 | 1,35 |
+| 1024 | 1,45 | 2,47 | 1,39 |
+| 2048 | 1,43 | 2,54 | 1,46 |
+
+
+**İ5: bağlama ayarlarına göre süre (s), Mustafa'nın WSL2 ortamı (i7-11800H, 8 fiziksel/16 mantıksal), GCC 13.3, `--olc` medyanı**
+
+| Girdi | p | cores,close | cores,spread | threads,close | threads,spread |
+|---|---:|---:|---:|---:|---:|
+| G1 | 8 | 1,002 | 1,011 | 1,003 | 1,016 |
+| G1 | 16 | 0,674 | 0,664 | 0,655 | 0,655 |
+| G2 | 8 | 2,076 | 2,272 | 2,113 | 2,190 |
+| G2 | 16 | 1,422 | 1,566 | 1,470 | 1,625 |
+| G3 | 8 | 1,322 | 1,271 | 1,297 | 1,318 |
+| G3 | 16 | 0,998 | 0,981 | 0,991 | 0,929 |
+
+
+Ön deneyler farklı WSL/VM ortamlarında yapılmıştır; ana 95 ölçümle birleştirilmemiştir. Betül GCC 15.2, Beyza GCC 11.5 (2 vCPU), Mustafa GCC 13.3 kullanmıştır. İ4 Z4 ile sınırlı kazanç sağlamıştır.
+
+### Nihai performans grafikleri
+
+**G1-ffi**
+
+![G1-ffi - hizlanma](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G1-ffi_cores_close_hizlanma.png)
+![G1-ffi - karp_flatt](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G1-ffi_cores_close_karp_flatt.png)
+[G1-ffi - katlama_10e9_s](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G1-ffi_cores_close_katlama_10e9_s.png)
+[G1-ffi - sure_s](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G1-ffi_cores_close_sure_s.png)
+![G1-ffi - verim](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G1-ffi_cores_close_verim.png)
+[G1-ffi - yildiz_s](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G1-ffi_cores_close_yildiz_s.png)
+
+**G2-karisik**
+
+![G2-karisik - hizlanma](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G2-karisik_cores_close_hizlanma.png)
+![G2-karisik - karp_flatt](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G2-karisik_cores_close_karp_flatt.png)
+[G2-karisik - katlama_10e9_s](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G2-karisik_cores_close_katlama_10e9_s.png)
+[G2-karisik - sure_s](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G2-karisik_cores_close_sure_s.png)
+![G2-karisik - verim](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G2-karisik_cores_close_verim.png)
+[G2-karisik - yildiz_s](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G2-karisik_cores_close_yildiz_s.png)
+
+**G3-uzun**
+
+![G3-uzun - hizlanma](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G3-uzun_cores_close_hizlanma.png)
+![G3-uzun - karp_flatt](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G3-uzun_cores_close_karp_flatt.png)
+[G3-uzun - katlama_10e9_s](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G3-uzun_cores_close_katlama_10e9_s.png)
+[G3-uzun - sure_s](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G3-uzun_cores_close_sure_s.png)
+![G3-uzun - verim](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G3-uzun_cores_close_verim.png)
+[G3-uzun - yildiz_s](sekil/nihai/kolektif_otegezegen_DESKTOP-V1OMILN_G3-uzun_cores_close_yildiz_s.png)
 
 ## 5. Doğruluk ve geri bulma
 
-**Tablo 7. Geri bulma (D-dogrulama, SDE ≥ 7)**
+**Tablo 7. D-dogrulama, SDE ≥ 7; yerel tek koşular**
 
-| Sürüm                       | S/N 5–10 | S/N 10–15 | S/N 15–25 | Tümü           | Yanlış alarm | Süre (s), p = P_fiz |
-|---                          |---       |---        |---        |---             |---           |---                 |
-| Seri referans               | 12/27    | 31/36     | 52/61     | 95/124 (%76,6) | 1/70 (%1,4) | — |
-| Paralel (son strateji)      | 12/27    | 31/36     | 52/61     | 95/124 (%76,6) | 1/70 (%1,4) | Bekleniyor |
-| Paralel + `--onbin 10` (İ3) | 12/27    | 31/36     | 52/61     | 95/124 (%76,6) | 1/70 (%1,4) | Bekleniyor |
+| Sürüm | p | S/N 5–10 | S/N 10–15 | S/N 15–25 | Tümü | Yanlış alarm | Süre (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Seri | 1 | 12/27 | 31/36 | 52/61 | 95/124 | 1/70 | 203,982 |
+| Z4+SIMD (önceki derleme) | 4 | 12/27 | 31/36 | 52/61 | 95/124 | 1/70 | 48,163 |
+| Z4+SIMD + onbin 10 | 4 | 12/27 | 31/36 | 52/61 | 95/124 | 1/70 | 20,808 |
 
-Yerel D deneyinde Z4=2, SIMD=2, p=4 ile 240/240 yıldız referansla uyumludur. İ4'ün Z2 sürümündeki D çıktısı seri CSV ile bayt düzeyinde aynıdır. Z4+SIMD için referans uyumu, bayt düzeyinde eşitlik iddiası değildir.
+D’de 240/240 referans uyumu sağlanmıştır. İ4 Z2 D çıktısı seri CSV ile bayt düzeyinde aynıdır. Süreler güncel 95 ölçümün parçası değildir. Ön kutulamada aynı toplam geri bulma, aday değerlerinin eşitliği anlamına gelmez.
 
-| Ön kutu (dk) | Yerel süre (s), p=4 | Geri bulma | Yanlış alarm |
+| Ön kutu (dk)| Yerel süre (s), p=4 | Geri bulma | Yanlış alarm |
 |---:|---:|---:|---:|
 | 0 | 46,912 | 95/124 | 1/70 |
 | 5 | 23,883 | 95/124 | 2/70 |
@@ -230,57 +351,55 @@ Yerel D deneyinde Z4=2, SIMD=2, p=4 ile 240/240 yıldız referansla uyumludur. �
 
 **Tablo 8. Dilim sonucu**
 
-| Alan                                         | Sentetik prova      | Gerçek sektör                  |
-|----------------------------------------------|---------------------|--------------------------------|
-| Grup / sektör                                | 10 / sentetik       | 10 / 61                        |
-| Dilimdeki TIC sayısı / indirilen / atlanan   | 100 sentetik yıldız | 718 / 718 paketlenen / 0 eksik |
-| Toplam nokta sayısı                          | 1.557.083           | 11.195.179                     |
-| Süre (s), p = P_fiz                          |                     | 196,922 (p=2, VM, tek koşu)    |
-| Güçlü aday sayısı                            |                     | 84                             |
-| Bilinen TOI geri bulma (bulunan / dilimdeki) | 31/39               | 22/29                          |
-| `yanlis_pozitif_adayi` / `incelenecek`       | 10 / 18             | 52 / 15                        |
-
-
-
-
+| Alan | Sentetik prova | Gerçek sektör |
+| --- | --- | --- |
+| Grup / sektör | 10 / sentetik | 10 / 61 |
+| TIC / indirilen / atlanan | 100 sentetik | 718 / 718 / 0 |
+| Nokta | 1.557.083 | 11.195.179 |
+| Süre (s), tek koşu | 25,058 (p=4) | 196,922 (p=2, VM) |
+| Güçlü aday | 53 | 84 |
+| TOI geri bulma | 31/39 | 22/29 |
+| Yanlış pozitif adayı / incelenecek | 10 / 18 | 52 / 15 |
 
 **Tablo 9. İnceleme formları özeti**
 
-| TIC | Periyot (g) | Derinlik (ppm) | SDE | Bayraklar | Grubun kararı | Diğer grubun kararı |
-|---|---|---|---|---|---|---|
-| | | | | | | |
-| | | | | | | |
+| TIC | Periyot (g) | Derinlik (ppm) | SDE | Bayraklar | Grup kararı | Diğer grup |
+| --- | --- | --- | --- | --- | --- | --- |
+| 107860878 | 0.5735544 | 743.8 | 7.8958 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
+| 108655743 | 0.6396896 | 2994.2 | 8.1095 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
+| 127648836 | 0.6513409 | 5397.2 | 7.1111 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
+| 157570498 | 0.5722054 | 5965.3 | 9.5504 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
+| 170400314 | 0.5822600 | 194.9 | 8.0146 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
+| 231487228 | 0.6872312 | 190.6 | 7.5871 | yok | Belirsiz | Bekleniyor |
+| 238036242 | 0.6627447 | 13154.5 | 7.0428 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
+| 266614706 | 0.5957733 | 6194.3 | 9.0118 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
+| 289596375 | 7.2572270 | 22438.7 | 7.3232 | yok | Örten çift yıldız | Bekleniyor |
+| 300244770 | 11.8280871 | 8446.1 | 7.8718 | yok | Belirsiz | Bekleniyor |
+| 30848598 | 0.7540603 | 665.1 | 8.3412 | yok | Belirsiz | Bekleniyor |
+| 309787691 | 0.5506150 | 96.8 | 7.0516 | yok | Belirsiz | Bekleniyor |
+| 340985103 | 0.5769891 | 6410.1 | 7.3244 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
+| 391809072 | 0.6132089 | 855.4 | 8.4379 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
+| 456797679 | 0.5469376 | 17944.9 | 8.1213 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
 
-Sentetik provada p=4 yerel süre 25,058 s, geri bulma 41/60 ve yanlış alarm 1/26'dır. Normal yıldızlarda 41/51, aktif yıldızlarda 0/9 gezegen bulunmuştur.
-İncelenecek 18 aday için form üretilmiştir.
-
-TESS'in 61. sektörüne ait 718 yıldız ve 11.195.179 gözlem noktası p=2 ile 196,922 saniyede taranmıştır. Eksik veya tekrarlanan TIC bulunmamıştır.
-Her 20 yıldızda bir seçilen 36 yıldızlık örneklemde seri referansla tam uyum sağlanmıştır.
-Tarama sonucunda 84 güçlü aday belirlenmiş ve bilinen TOI geri bulma oranı 22/29 (%75,86) olarak hesaplanmıştır.
-Grup kataloğunda 52 yanlış pozitif adayı ve incelenmesi gereken 15 aday belirlenmiştir.
-
-[Dilimde öne çıkan adaylar ve inceleme formlarındaki kararların gerekçesi.]
+Sentetik provada geri bulma 41/60, yanlış alarm 1/26; normal yıldızlarda 41/51, aktiflerde 0/9. Gerçek taramada 36 yıldızlık örneklem seri referansla uyumludur. 15 formda 10 sistematik/değişkenlik, 4 belirsiz ve 1 örten çift kararı vardır. Sinüzoidal profiller, net geçiş eksikliği ve komşu kaynak riski değerlendirilmiştir. Kararlar ön değerlendirmedir; centroid testi yapılmamıştır.
 
 ## 7. Tartışma
 
-Aktif yıldızlardaki düşük geri bulma, detrend ve sinyal ayrıştırma yöntemlerinin geliştirilmesi gerektiğini göstermektedir. İ4'ün kazancı paralel mimariye bağlıdır. Yerel deneylerin resmi sunucuda GCC ve Clang ile tekrarlanması ve SIMD seçeneklerinin doğruluk açısından ayrıntılı karşılaştırılması gerekmektedir.
+Aktif yıldızlarda detrend ve sinyal ayrıştırma geliştirilmelidir. WSL/VM sonuçları fiziksel sunucuya genellenemez. SIMD ve görev dağıtımının etkisi girdiye ve derleyiciye bağlıdır. 10 dakikalık ön kutulama isteğe bağlıdır.
 
 ## 8. Görev dağılımı
 
 **Tablo 10. Görev dağılımı**
 
-| Öğrenci (ad, no: ilk 2 ve son 3 hane, ör. 23\*\*\*490) | Üstlendiği adımlar (Z/İ) | Ortak işe katkısı (indirme, prova, inceleme) |
-|---|---|---|
-| Betül Yağlı 23\*\*\*558     | Z3, İ3, İ4 | Karp–Flatt, D doğrulama, sentetik prova, grafikler ve rapor |
-| Beyza Yağlı 23\*\*\*557     | Z2, İ1, İ5 (ortak), spektrum düzeltmesi | Gerçek veri taraması, seri referans doğrulaması, TOI eşleştirmesi, aday formları, Tablo 4, grafikler ve rapor |
-| Mustafa Bozkurt 22\*\*\* | | |
+| Öğrenci | Adımlar | Ortak katkı |
+| --- | --- | --- |
+| Betül Yağlı 23***558 | Z3, İ3, İ4 | D doğrulama, prova, Karp–Flatt, analiz, beş form, rapor |
+| Beyza Yağlı 23***557 | Z2, İ1, İ5, spektrum | Gerçek tarama, TOI, doğrulama, formlar, grafikler, rapor |
+| Mustafa Bozkurt 22*** (son üç hane teyit bekliyor) | Z1, Z4, İ2, İ5 | Performans ölçümleri, aday formları |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
 
-Betül, ChatGPT'den `kod/bls_paralel.c` dosyasındaki Z3 ve İ4 tasarımı/kod düzenlemeleri, deney komutları, `kod/grafik_betul.py`, sonuç yorumlama, inceleme formu taslakları ve `RAPOR.md` metni için destek almıştır. Derleme ve yerel doğrulama deneyleri öğrenci tarafından yürütülmüştür.
-Beyza, ChatGPT'den bls_paralel.c dosyasındaki Z2, spektrum düzeltme kod düzenlemeleri, kod/grafik_beyza.py, aday incelemesi, sonuçların yorumlanma konusunda destek almıştır. Test ve doğrulamalar öğrenci tarafından gerçekleştirilmiştir.
-[Hazır koddan ya da yapay zekâ araçlarından alınan her parça burada belirtilmelidir: hangi dosya, hangi kısım, hangi araç. Kullanılmadıysa "Kullanılmamıştır." yazılmalıdır.]
-
+Betül ChatGPT’den bls_paralel.c Z3/İ4, grafik_betul.py, analiz_final.py, deney komutları, aday formları ve rapor için destek almıştır. Beyza ChatGPT’den Z2, spektrum, grafik_beyza.py, aday inceleme ve yorumlama için destek almıştır. Mustafa Claude’dan Z4 A/B taslağı, libgomp görev sınırı, İ5 planı, komutlar ve rapor taslağı için destek almıştır. Test ve ölçümler öğrencilerce yürütülmüştür. Mustafa’nın diğer adımlardaki AI kullanımı teyit beklemektedir.
 
 ## Kaynaklar ve teşekkür
 
