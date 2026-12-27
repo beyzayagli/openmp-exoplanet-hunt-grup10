@@ -3,7 +3,7 @@
 | Alan | Değer |
 | --- | --- |
 | Grup | 10 |
-| Sözcü öğrenci no | TEYİT BEKLİYOR |
+| Sözcü öğrenci no | 23***557 |
 | Depo | https://github.com/beyzayagli/openmp-exoplanet-hunt-grup10 |
 | Gerçek veri | Sektör 61, `grup10.lcb` |
 
@@ -35,7 +35,7 @@ A (`Z4=1`) dış takım min(yıldız,p), iç takım p/dış olacak biçimde iki 
 
 ### İ1 – SIMD
 
-1024 elemanlık bloklarda faz/kutu indeksleri SIMD ile hesaplanır; tampon toplaması seridir. SIMD=2 ayrıca maksimum güç reduction ve ikinci indeks taraması kullanır. GCC 11.5 bayraksız vektör raporunda 16 baytlık vektörleştirme görülmüştür.
+1024 elemanlık bloklarda faz/kutu indeksleri SIMD ile hesaplanır; tampon toplaması seridir. SIMD=2 ayrıca maksimum güç reduction ve ikinci indeks taraması kullanır. GCC 11.5 derleyici çıktısında maksimum güç reduction döngüsünün 16 baytlık vektörlerle vektörleştirildiği görülmüştür. Derleyici çıktısı sonuc/laptop_i1_vector_report_bayraksiz.txt dosyasındadır.
 
 ### İ2 – LPT
 
@@ -157,7 +157,7 @@ Katlama hızı Σ(n_kullanilan × n_periyot)/süre olarak hesaplanmıştır.
 | p | G2 Z4 | G3 iç | G3 iç+İ4 |
 | --- | --- | --- | --- |
 | 2 | 0,1991 | 0,1721 | 0,0761 |
-| 4 | 0,0496 | 0,1260 | 0,0402 |
+| 4 | 0,0497 | 0,1260 | 0,0402 |
 | 8 | 0,0352 | 0,0903 | 0,0507 |
 | 16 | 0,0631 | 0,1024 | 0,0751 |
 
@@ -209,6 +209,8 @@ G1 dış paralellikten yararlanırken G3 tek yıldız nedeniyle dış dağıtım
 | 32 | 2.659978 |
 | 64 | 2.792023 |
 
+
+G3 girdisinde p=2 ile en düşük süre chunk=32 kullanıldığında elde edilmiştir. Chunk=1 ve 8 ile arasındaki süre farkı düşük olsa da bu ölçüme göre chunk=32 tercih edilmiştir.
 
 ![Z2 chunk boyutu karşılaştırması](sekil/z2_chunk.png)
 
@@ -330,9 +332,10 @@ G1 dış paralellikten yararlanırken G3 tek yıldız nedeniyle dış dağıtım
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Seri | 1 | 12/27 | 31/36 | 52/61 | 95/124 | 1/70 | 203,982 |
 | Z4+SIMD (önceki derleme) | 4 | 12/27 | 31/36 | 52/61 | 95/124 | 1/70 | 48,163 |
-| Z4+SIMD + onbin 10 | 4 | 12/27 | 31/36 | 52/61 | 95/124 | 1/70 | 20,808 |
+| Z4+SIMD (nihai derleme) | 4 | 12/27 | 31/36 | 52/61 | 95/124 | 1/70 | 71,028 |
+| Z4+SIMD + onbin 10 (önceki derleme) | 4 | 12/27 | 31/36 | 52/61 | 95/124 | 1/70 | 20,808 |
 
-D’de 240/240 referans uyumu sağlanmıştır. İ4 Z2 D çıktısı seri CSV ile bayt düzeyinde aynıdır. Süreler güncel 95 ölçümün parçası değildir. Ön kutulamada aynı toplam geri bulma, aday değerlerinin eşitliği anlamına gelmez.
+Nihai derlemede (Z4=2, SIMD=2, I4=0, blok=512) p=4 ile 240/240 referans uyumu sağlanmıştır. Seri referans, nihai çıktı ve sonuc/D_adaylar.csv bayt düzeyinde aynıdır. Örten çiftlerin 27/27’si, sistematiklerin 14/19’u belirlenmiştir. İ4 Z2 D çıktısı seri CSV ile bayt düzeyinde aynıdır. Süreler güncel 95 ölçümün parçası değildir. Ön kutulamada aynı toplam geri bulma, aday değerlerinin eşitliği anlamına gelmez.
 
 | Ön kutu (dk)| Yerel süre (s), p=4 | Geri bulma | Yanlış alarm |
 |---:|---:|---:|---:|
@@ -363,23 +366,25 @@ D’de 240/240 referans uyumu sağlanmıştır. İ4 Z2 D çıktısı seri CSV il
 
 **Tablo 9. İnceleme formları özeti**
 
-| TIC | Periyot (g) | Derinlik (ppm) | SDE | Bayraklar | Grup kararı | Diğer grup |
-| --- | --- | --- | --- | --- | --- | --- |
-| 107860878 | 0.5735544 | 743.8 | 7.8958 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
-| 108655743 | 0.6396896 | 2994.2 | 8.1095 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
-| 127648836 | 0.6513409 | 5397.2 | 7.1111 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
-| 157570498 | 0.5722054 | 5965.3 | 9.5504 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
-| 170400314 | 0.5822600 | 194.9 | 8.0146 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
-| 231487228 | 0.6872312 | 190.6 | 7.5871 | yok | Belirsiz | Bekleniyor |
-| 238036242 | 0.6627447 | 13154.5 | 7.0428 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
-| 266614706 | 0.5957733 | 6194.3 | 9.0118 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
-| 289596375 | 7.2572270 | 22438.7 | 7.3232 | yok | Örten çift yıldız | Bekleniyor |
-| 300244770 | 11.8280871 | 8446.1 | 7.8718 | yok | Belirsiz | Bekleniyor |
-| 30848598 | 0.7540603 | 665.1 | 8.3412 | yok | Belirsiz | Bekleniyor |
-| 309787691 | 0.5506150 | 96.8 | 7.0516 | yok | Belirsiz | Bekleniyor |
-| 340985103 | 0.5769891 | 6410.1 | 7.3244 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
-| 391809072 | 0.6132089 | 855.4 | 8.4379 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
-| 456797679 | 0.5469376 | 17944.9 | 8.1213 | yok | Aletsel sistematik / yıldız değişkenliği | Bekleniyor |
+| TIC | Periyot (g) | Derinlik (ppm) | SDE | Bayraklar | Grup kararı |
+| --- | --- | --- | --- | --- | --- |
+| 107860878 | 0.5735544 | 743.8 | 7.8958 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 108655743 | 0.6396896 | 2994.2 | 8.1095 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 127648836 | 0.6513409 | 5397.2 | 7.1111 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 157570498 | 0.5722054 | 5965.3 | 9.5504 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 170400314 | 0.5822600 | 194.9 | 8.0146 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 231487228 | 0.6872312 | 190.6 | 7.5871 | yok | Belirsiz |
+| 238036242 | 0.6627447 | 13154.5 | 7.0428 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 266614706 | 0.5957733 | 6194.3 | 9.0118 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 289596375 | 7.2572270 | 22438.7 | 7.3232 | yok | Örten çift yıldız |
+| 300244770 | 11.8280871 | 8446.1 | 7.8718 | yok | Belirsiz |
+| 30848598 | 0.7540603 | 665.1 | 8.3412 | yok | Belirsiz |
+| 309787691 | 0.5506150 | 96.8 | 7.0516 | yok | Belirsiz |
+| 340985103 | 0.5769891 | 6410.1 | 7.3244 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 391809072 | 0.6132089 | 855.4 | 8.4379 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 456797679 | 0.5469376 | 17944.9 | 8.1213 | yok | Aletsel sistematik / yıldız değişkenliği |
+
+Gruplar arası karşılaştırma öğretim üyesi tarafından toplu koşumda yapılacaktır.
 
 Sentetik provada geri bulma 41/60, yanlış alarm 1/26; normal yıldızlarda 41/51, aktiflerde 0/9. Gerçek taramada 36 yıldızlık örneklem seri referansla uyumludur. 15 formda 10 sistematik/değişkenlik, 4 belirsiz ve 1 örten çift kararı vardır. Sinüzoidal profiller, net geçiş eksikliği ve komşu kaynak riski değerlendirilmiştir. Kararlar ön değerlendirmedir; centroid testi yapılmamıştır.
 
